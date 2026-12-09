@@ -18,7 +18,6 @@ const app = express();
 const port = Number(process.env.PORT ?? 3000);
 const projectsPath = '/crm/v3/objects/2-74475946';
 const projectFields = ['name', 'fase', 'prioridade'];
-const formTitle = 'Update Custom Object Form | Integrating With HubSpot I Practicum';
 const hubspot = axios.create({
     baseURL: 'https://api.hubapi.com',
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -29,6 +28,7 @@ app.set('view engine', 'pug');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: false }));
+app.use(express.json());
 
 app.get('/', async (req, res) => {
     const projects = [];
@@ -43,20 +43,27 @@ app.get('/', async (req, res) => {
             after = data.paging?.next?.after;
         } while (after);
 
-        res.render('homepage', { projects, error: null });
+        res.render('homepage', { projects });
     } catch (error) {
-        console.error('Falha ao consultar projetos no HubSpot:', error.response?.status ?? error.code);
+        console.error('Falha ao consultar projetos:', error.response?.status ?? error.code ?? error.name);
         res.status(502).render('homepage', {
-            error: 'O HubSpot não retornou a lista de projetos. Tente novamente.',
+            error: 'Não foi possível carregar os projetos da conta de teste.',
         });
     }
 });
 
 app.get('/update-cobj', (req, res) => {
-    res.render('updates', { title: formTitle, values: {}, error: null });
+    res.render('updates');
 });
 
 app.post('/update-cobj', async (req, res) => {
+    const origin = req.get('origin');
+    const localPort = req.socket.localPort;
+    const localOrigins = [`http://127.0.0.1:${localPort}`, `http://localhost:${localPort}`];
+    if (origin && !localOrigins.includes(origin)) {
+        return res.sendStatus(403);
+    }
+
     const values = Object.fromEntries(projectFields.map((field) => {
         const value = req.body?.[field];
         return [field, typeof value === 'string' ? value.trim() : ''];
@@ -64,21 +71,19 @@ app.post('/update-cobj', async (req, res) => {
 
     if (Object.values(values).some((value) => value === '')) {
         return res.status(400).render('updates', {
-            title: formTitle,
             values,
-            error: 'Preencha Name, Fase e Prioridade para continuar.',
+            error: 'Preencha Name, Fase e Prioridade.',
         });
     }
 
     try {
         await hubspot.post(projectsPath, { properties: values });
-        res.redirect(303, '/');
+        return res.redirect(303, '/');
     } catch (error) {
-        console.error('Falha ao criar projeto no HubSpot:', error.response?.status ?? error.code);
-        res.status(502).render('updates', {
-            title: formTitle,
+        console.error('Falha ao cadastrar projeto:', error.response?.status ?? error.code ?? error.name);
+        return res.status(502).render('updates', {
             values,
-            error: 'O HubSpot não confirmou a criação. Confira a lista antes de tentar novamente.',
+            error: 'Não foi possível confirmar o cadastro. Confira a tabela antes de tentar novamente.',
         });
     }
 });

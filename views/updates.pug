@@ -3,7 +3,7 @@ html(lang='pt-BR')
     head
         meta(charset='utf-8')
         meta(name='viewport', content='width=device-width, initial-scale=1')
-        title= title
+        title Update Custom Object Form | Integrating With HubSpot I Practicum
         link(rel='stylesheet', href='/css/style.css')
     body
         main.form-wrapper
@@ -11,11 +11,11 @@ html(lang='pt-BR')
             a(href='/') Return to the homepage
             if error
                 p(role='alert')= error
-            form.project-form(method='post', action='/update-cobj')
+            form(method='post', action='/update-cobj')
                 label(for='name') Name
-                input#name(type='text', name='name', value=values.name, required)
+                input#name(type='text', name='name', value=values && values.name, required)
                 label(for='fase') Fase
-                input#fase(type='text', name='fase', value=values.fase, required)
+                input#fase(type='text', name='fase', value=values && values.fase, required)
                 label(for='prioridade') Prioridade
-                input#prioridade(type='text', name='prioridade', value=values.prioridade, required)
+                input#prioridade(type='text', name='prioridade', value=values && values.prioridade, required)
                 input(type='submit', value='Criar projeto')
