@@ -1,0 +1,21 @@
+doctype html
+html(lang='pt-BR')
+    head
+        meta(charset='utf-8')
+        meta(name='viewport', content='width=device-width, initial-scale=1')
+        title= title
+        link(rel='stylesheet', href='/css/style.css')
+    body
+        main.form-wrapper
+            h1 Adicionar projeto de implantação
+            a(href='/') Return to the homepage
+            if error
+                p(role='alert')= error
+            form.project-form(method='post', action='/update-cobj')
+                label(for='name') Name
+                input#name(type='text', name='name', value=values.name, required)
+                label(for='fase') Fase
+                input#fase(type='text', name='fase', value=values.fase, required)
+                label(for='prioridade') Prioridade
+                input#prioridade(type='text', name='prioridade', value=values.prioridade, required)
+                input(type='submit', value='Criar projeto')

@@ -1,0 +1,28 @@
+doctype html
+html(lang='pt-BR')
+    head
+        meta(charset='utf-8')
+        meta(name='viewport', content='width=device-width, initial-scale=1')
+        title Projetos de Implantação
+        link(rel='stylesheet', href='/css/style.css')
+    body
+        main.form-wrapper
+            h1 Projetos de Implantação
+            a(href='/update-cobj') Add to this table
+            if error
+                p(role='alert')= error
+            else if projects.length
+                table.projects-table
+                    thead
+                        tr
+                            th(scope='col') Name
+                            th(scope='col') Fase
+                            th(scope='col') Prioridade
+                    tbody
+                        each project in projects
+                            tr
+                                td= project.name
+                                td= project.fase
+                                td= project.prioridade
+            else
+                p Nenhum projeto cadastrado.

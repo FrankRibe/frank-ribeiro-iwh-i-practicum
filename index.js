@@ -1,71 +1,88 @@
+const { existsSync, readFileSync } = require('node:fs');
+const path = require('node:path');
+const { parseEnv } = require('node:util');
 const express = require('express');
 const axios = require('axios');
+
+const envFile = path.join(__dirname, '.env');
+const accessToken = existsSync(envFile)
+    ? parseEnv(readFileSync(envFile, 'utf8')).HUBSPOT_ACCESS_TOKEN
+    : undefined;
+
+if (!accessToken) {
+    console.error('Defina HUBSPOT_ACCESS_TOKEN no arquivo .env local.');
+    process.exit(1);
+}
+
 const app = express();
+const port = Number(process.env.PORT ?? 3000);
+const projectsPath = '/crm/v3/objects/2-74475946';
+const projectFields = ['name', 'fase', 'prioridade'];
+const formTitle = 'Update Custom Object Form | Integrating With HubSpot I Practicum';
+const hubspot = axios.create({
+    baseURL: 'https://api.hubapi.com',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    timeout: 6000,
+});
 
 app.set('view engine', 'pug');
-app.use(express.static(__dirname + '/public'));
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.set('views', path.join(__dirname, 'views'));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.urlencoded({ extended: false }));
 
-// * Please DO NOT INCLUDE the private app access token in your repo. Don't do this practicum in your normal account.
-const PRIVATE_APP_ACCESS = '';
+app.get('/', async (req, res) => {
+    const projects = [];
+    let after;
 
-// TODO: ROUTE 1 - Create a new app.get route for the homepage to call your custom object data. Pass this data along to the front-end and create a new pug template in the views folder.
-
-// * Code for Route 1 goes here
-
-// TODO: ROUTE 2 - Create a new app.get route for the form to create or update new custom object data. Send this data along in the next route.
-
-// * Code for Route 2 goes here
-
-// TODO: ROUTE 3 - Create a new app.post route for the custom objects form to create or update your custom object data. Once executed, redirect the user to the homepage.
-
-// * Code for Route 3 goes here
-
-/** 
-* * This is sample code to give you a reference for how you should structure your calls. 
-
-* * App.get sample
-app.get('/contacts', async (req, res) => {
-    const contacts = 'https://api.hubspot.com/crm/v3/objects/contacts';
-    const headers = {
-        Authorization: `Bearer ${PRIVATE_APP_ACCESS}`,
-        'Content-Type': 'application/json'
-    }
     try {
-        const resp = await axios.get(contacts, { headers });
-        const data = resp.data.results;
-        res.render('contacts', { title: 'Contacts | HubSpot APIs', data });      
+        do {
+            const { data } = await hubspot.get(projectsPath, {
+                params: { properties: projectFields.join(','), limit: 100, after },
+            });
+            projects.push(...data.results.map((record) => record.properties));
+            after = data.paging?.next?.after;
+        } while (after);
+
+        res.render('homepage', { projects, error: null });
     } catch (error) {
-        console.error(error);
+        console.error('Falha ao consultar projetos no HubSpot:', error.response?.status ?? error.code);
+        res.status(502).render('homepage', {
+            error: 'O HubSpot não retornou a lista de projetos. Tente novamente.',
+        });
     }
 });
 
-* * App.post sample
-app.post('/update', async (req, res) => {
-    const update = {
-        properties: {
-            "favorite_book": req.body.newVal
-        }
-    }
-
-    const email = req.query.email;
-    const updateContact = `https://api.hubapi.com/crm/v3/objects/contacts/${email}?idProperty=email`;
-    const headers = {
-        Authorization: `Bearer ${PRIVATE_APP_ACCESS}`,
-        'Content-Type': 'application/json'
-    };
-
-    try { 
-        await axios.patch(updateContact, update, { headers } );
-        res.redirect('back');
-    } catch(err) {
-        console.error(err);
-    }
-
+app.get('/update-cobj', (req, res) => {
+    res.render('updates', { title: formTitle, values: {}, error: null });
 });
-*/
 
+app.post('/update-cobj', async (req, res) => {
+    const values = Object.fromEntries(projectFields.map((field) => {
+        const value = req.body?.[field];
+        return [field, typeof value === 'string' ? value.trim() : ''];
+    }));
 
-// * Localhost
-app.listen(3000, () => console.log('Listening on http://localhost:3000'));
+    if (Object.values(values).some((value) => value === '')) {
+        return res.status(400).render('updates', {
+            title: formTitle,
+            values,
+            error: 'Preencha Name, Fase e Prioridade para continuar.',
+        });
+    }
+
+    try {
+        await hubspot.post(projectsPath, { properties: values });
+        res.redirect(303, '/');
+    } catch (error) {
+        console.error('Falha ao criar projeto no HubSpot:', error.response?.status ?? error.code);
+        res.status(502).render('updates', {
+            title: formTitle,
+            values,
+            error: 'O HubSpot não confirmou a criação. Confira a lista antes de tentar novamente.',
+        });
+    }
+});
+
+const server = app.listen(port, '127.0.0.1', () => {
+    console.log(`Listening on http://127.0.0.1:${server.address().port}`);
+});
